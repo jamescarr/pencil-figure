@@ -1,7 +1,9 @@
 // Headless Chrome over the DevTools pipe: starts it on a blank page, evaluates one expression and
 // returns the value.
 //
-// Chrome is found through $CHROME, then the usual app paths and PATH names.
+// Chrome is found through $CHROME, then the usual app paths and PATH names. It runs as the leader of
+// its own process group, and the whole group is killed when the value is in: Chrome's helper
+// processes can outlive the browser and hold its stderr pipe open, which would keep node waiting.
 //
 // Stdlib only (Node >= 22).
 
@@ -11,6 +13,8 @@ import os from "node:os";
 import path from "node:path";
 
 const TIMEOUT_MS = 120_000;
+const GROUP = process.platform !== "win32"; // process groups are POSIX; on Windows only Chrome itself is killed
+const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"];
 
 const CHROME_APPS = [
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -135,13 +139,16 @@ class Devtools {
     return message.result;
   }
 
+  /** Kills Chrome and every helper it started, and lets go of the pipes. */
   stop() {
     clearTimeout(this.timer);
     try {
-      this.child.kill();
+      if (GROUP) process.kill(-this.child.pid, "SIGKILL");
+      else this.child.kill();
     } catch {
       /* already gone */
     }
+    for (const stream of this.child.stdio) stream?.destroy();
   }
 }
 
@@ -169,7 +176,14 @@ export async function evaluateInChrome(chrome, expression) {
     "about:blank",
   ];
   if (process.getuid?.() === 0) args.splice(1, 0, "--no-sandbox"); // Chrome refuses to start as root otherwise (containers)
-  const devtools = new Devtools(spawn(chrome, args, { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] }));
+  const devtools = new Devtools(spawn(chrome, args, { detached: GROUP, stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] }));
+  // Chrome is outside the terminal's process group, so a Ctrl-C would not reach it: pass it on.
+  const forward = (signal) => {
+    devtools.stop();
+    removeProfile(profile);
+    process.kill(process.pid, signal);
+  };
+  for (const signal of SIGNALS) process.once(signal, forward);
   try {
     const { targetId } = await devtools.call("Target.createTarget", { url: "about:blank" });
     const { sessionId } = await devtools.call("Target.attachToTarget", { targetId, flatten: true });
@@ -177,6 +191,7 @@ export async function evaluateInChrome(chrome, expression) {
     if (result.exceptionDetails) throw new Failure(`chrome could not draw the sheet: ${describe(result.exceptionDetails)}`);
     return result.result?.value;
   } finally {
+    for (const signal of SIGNALS) process.removeListener(signal, forward);
     devtools.stop();
     removeProfile(profile);
   }
