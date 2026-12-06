@@ -1,0 +1,8 @@
+The lettering in scripts/pencil-kit.mjs is traced from the Hershey fonts. hershey.json holds
+three of them (Sans 1-stroke, Script 1-stroke and Greek 1-stroke), taken from version 2.0.0 of
+the hersheytext package (https://github.com/techninja/hersheytextjs), whose JSON font data is
+in the public domain.
+
+The Hershey fonts were originally created by Dr. A. V. Hershey while working at the U. S.
+National Bureau of Standards. The format of the font data was originally created by James
+Hurt, Cognition, Inc.

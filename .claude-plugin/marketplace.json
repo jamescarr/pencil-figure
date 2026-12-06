@@ -1,0 +1,12 @@
+{
+  "name": "jamescarr-pencil-figure",
+  "description": "Pencil notebook figures by James Carr",
+  "owner": { "name": "James Carr", "url": "https://github.com/jamescarr" },
+  "plugins": [
+    {
+      "name": "pencil-figure",
+      "source": "./",
+      "description": "Pencil notebook figures for hero images, from one small JavaScript scene (skill: pencil-figure)."
+    }
+  ]
+}
