@@ -77,6 +77,58 @@ describe("finding Chrome", () => {
   });
 });
 
+// A stand-in for Chrome that answers the three DevTools commands with a tiny JPEG and starts a helper
+// that inherits its stderr and outlives it, as Chrome's renderer helpers can. (It reads the pipe
+// through a socket: an fs stream parks a threadpool thread in a blocking read, and node then cannot exit.)
+describe("stopping Chrome", { skip: process.platform === "win32" && "process groups are POSIX" }, () => {
+  test("a helper Chrome leaves running is killed and does not keep the render waiting", { timeout: 30_000 }, async () => {
+    const fake = path.join(dir, "fake-chrome");
+    const pidFile = path.join(dir, "helper.pid");
+    fs.writeFileSync(
+      fake,
+      `#!/usr/bin/env node
+const fs = require("node:fs");
+const net = require("node:net");
+const { spawn } = require("node:child_process");
+const helper = spawn("sleep", ["300"], { stdio: ["ignore", "inherit", "inherit"] });
+fs.writeFileSync(${JSON.stringify(pidFile)}, String(helper.pid));
+const results = {
+  "Target.createTarget": { targetId: "t" },
+  "Target.attachToTarget": { sessionId: "s" },
+  "Runtime.evaluate": { result: { value: "data:image/jpeg;base64,/9j/2wBD" } },
+};
+let buffer = "";
+new net.Socket({ fd: 3, readable: true, writable: false }).on("data", (chunk) => {
+  buffer += chunk;
+  let end;
+  while ((end = buffer.indexOf("\\0")) !== -1) {
+    const message = JSON.parse(buffer.slice(0, end));
+    buffer = buffer.slice(end + 1);
+    fs.writeSync(4, JSON.stringify({ id: message.id, result: results[message.method] ?? {} }) + "\\0");
+  }
+});
+`,
+      { mode: 0o755 },
+    );
+    const started = Date.now();
+    const r = await render(TEMPLATE, [], { CHROME: fake });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /: 1440x1080 from a 960x720 sheet, 6 bytes/);
+    assert.ok(Date.now() - started < 15_000, "the render waited on the helper");
+    const helper = Number(fs.readFileSync(pidFile, "utf8"));
+    const alive = () => {
+      try {
+        process.kill(helper, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    for (let i = 0; i < 20 && alive(); i++) await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.ok(!alive(), "the helper is still running");
+  });
+});
+
 // every scene under examples/, so a new example is covered without touching this file
 const EXAMPLES = fs.readdirSync(path.join(SKILL, "examples")).filter((f) => f.endsWith(".mjs")).sort();
 

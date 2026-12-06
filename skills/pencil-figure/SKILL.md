@@ -13,7 +13,7 @@ license: MIT
 compatibility: "needs node >= 22; a JPEG also needs Chrome, Chromium, Brave or Edge (CHROME overrides the lookup); no network access"
 metadata:
   author: jamescarr
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 # Pencil figure
 
