@@ -1,0 +1,9 @@
+{
+  "name": "pencil-figure",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pencil notebook figures for hero images from one small JavaScript scene, as an installable Agent Skill",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node --test" }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "pencil-figure",
+  "description": "Draw hero images as pages of an engineer's notebook: graphite on cream squared paper with hatching, dimensions, a formula and one blue-pencil mark, rendered to JPEG by headless Chrome with a dependency-free Node script.",
+  "version": "1.0.0",
+  "author": { "name": "James Carr", "url": "https://github.com/jamescarr" },
+  "repository": "https://github.com/jamescarr/pencil-figure",
+  "license": "MIT",
+  "keywords": ["illustration", "pencil", "sketch", "hero-image", "svg"]
+}
